@@ -15,8 +15,8 @@
 | `contact.html` | S04 연락처 | 외주 문의 폼 |
 | `reviews.html` | S05 후기 | 초대 코드 기반 후기 작성 + 목록 |
 
-`css/style.css` 공통 스타일, `js/` 페이지별 동작(JS). `js/data.js`의 데이터는
-아직 AWS 백엔드가 없는 현재 단계의 더미 데이터이며, 추후 AppSync GraphQL API로 교체됩니다.
+`css/style.css` 공통 스타일, `js/` 페이지별 동작(JS). 후기(S05)는 AppSync GraphQL + DynamoDB로 실제 연동되어 있고,
+`js/data.js`의 프로젝트 목록은 아직 더미 데이터로 추후 ProjectsTable 연동 예정입니다.
 
 ## 이번 주 과제: AWS 환경 구성
 
@@ -33,6 +33,24 @@
 - Origin Access Control: `sehoon-self-intro-webapp-oac` (`E3KPB3CVJQOM8X`)
 - S3 버킷 정책: `cloudfront.amazonaws.com` 서비스 프린시펄 + `AWS:SourceArn`이 위 CloudFront 배포 ARN과 일치할 때만 `s3:GetObject` 허용
 
+## 3주차 과제: MVP 구현 및 디버깅
+
+1. DynamoDB `ReviewTable`(PK `board` / SK `createdAt`) · `InviteTable`(PK `code`) 생성
+2. AppSync GraphQL API 생성, API 키 발급
+3. AppSync → DynamoDB용 IAM 역할 생성, 테이블·동작 단위 최소 권한 정책 부여
+4. GraphQL 스키마 작성, `listReviews`/`createReview` 리졸버(JS) 구현 - 초대 코드 검증은 파이프라인 리졸버(InviteTable 조건부 UpdateItem → ReviewTable PutItem)로 처리
+5. `curl`로 저장·조회·중복 코드·잘못된 코드 케이스를 테스트 후 프론트엔드(`js/reviews.js`) 연동
+
+디버깅 기록: [`docs/debug-log-week3.md`](docs/debug-log-week3.md)
+
+### AppSync 리소스
+
+- GraphQL API: `SelfIntroWebAppAPI` (`kwqcbufi7ve47bnwyju6acz4hq`), 인증: API Key
+- 엔드포인트: `https://yrah5oprrbcghnr32e4dpryxpq.appsync-api.ap-northeast-2.amazonaws.com/graphql`
+- 데이터소스: `ReviewTableDS`(ReviewTable), `InviteTableDS`(InviteTable)
+- IAM 역할: `AppSyncSelfIntroDynamoDBRole` - ReviewTable에 PutItem/Query, InviteTable에 GetItem/UpdateItem만 허용
+- 리졸버: `Query.listReviews`(단일, ReviewTableDS), `Mutation.createReview`(파이프라인: `consumeInviteCode` → `putReviewItem`)
+
 ## TODO
 
-- 추후 주차: AppSync + DynamoDB 연동 (listProjects, createContact, createReview, listReviews)
+- 추후 주차: AppSync + DynamoDB 연동 (listProjects, createContact)

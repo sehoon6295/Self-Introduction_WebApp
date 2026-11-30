@@ -1,46 +1,47 @@
 // Reviews page (S05): write form with one-time invite code, and paginated list.
-// createReview() / listReviews() currently mock InviteTable + ReviewTable (DynamoDB).
-// A later week wires these to the AppSync createReview / listReviews operations.
+// Backed by AppSync GraphQL (createReview / listReviews) -> DynamoDB
+// (ReviewTable + InviteTable), per js/aws-config.js.
 
 var PAGE_SIZE = 10;
 var reviewsState = {
-  all: [],
-  shown: 0
+  nextToken: null
 };
 
-function listReviewsPage() {
-  var sorted = reviewsState.all.slice().sort(function (a, b) {
-    return new Date(b.createdAt) - new Date(a.createdAt);
+function graphqlRequest(query, variables) {
+  return fetch(AWS_CONFIG.graphqlEndpoint, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-api-key": AWS_CONFIG.apiKey
+    },
+    body: JSON.stringify({ query: query, variables: variables })
+  })
+    .then(function (res) {
+      return res.json();
+    })
+    .then(function (body) {
+      if (body.errors && body.errors.length) {
+        throw body.errors[0];
+      }
+      return body.data;
+    });
+}
+
+function fetchReviewsPage(nextToken) {
+  var query =
+    "query($limit: Int, $nextToken: String) { listReviews(limit: $limit, nextToken: $nextToken) " +
+    "{ items { id name message createdAt } nextToken } }";
+  return graphqlRequest(query, { limit: PAGE_SIZE, nextToken: nextToken || null }).then(function (data) {
+    return data.listReviews;
   });
-  reviewsState.shown = Math.min(reviewsState.shown + PAGE_SIZE, sorted.length);
-  return {
-    items: sorted.slice(0, reviewsState.shown),
-    hasMore: reviewsState.shown < sorted.length
-  };
 }
 
 function createReview(code, name, message) {
-  return new Promise(function (resolve, reject) {
-    setTimeout(function () {
-      var used = JSON.parse(sessionStorage.getItem("usedInviteCodes") || "[]");
-      var validCode = SAMPLE_INVITE_CODES.indexOf(code) !== -1 && used.indexOf(code) === -1;
-
-      if (!validCode) {
-        reject(new Error("invalid-code"));
-        return;
-      }
-
-      used.push(code);
-      sessionStorage.setItem("usedInviteCodes", JSON.stringify(used));
-
-      reviewsState.all.unshift({
-        name: name,
-        message: message,
-        createdAt: new Date().toISOString()
-      });
-
-      resolve({ ok: true });
-    }, 400);
+  var mutation =
+    "mutation($code: String!, $name: String!, $message: String!) { " +
+    "createReview(code: $code, name: $name, message: $message) { id name message createdAt } }";
+  return graphqlRequest(mutation, { code: code, name: name, message: message }).then(function (data) {
+    return data.createReview;
   });
 }
 
@@ -49,62 +50,79 @@ function formatDate(iso) {
   return d.getFullYear() + "." + String(d.getMonth() + 1).padStart(2, "0") + "." + String(d.getDate()).padStart(2, "0");
 }
 
-function renderReviewList() {
-  var listEl = document.getElementById("review-list");
-  var loadMoreWrap = document.getElementById("load-more-wrap");
-  reviewsState.shown = 0;
-  var page = listReviewsPage();
-
-  if (!page.items.length) {
-    listEl.innerHTML = '<p class="empty-state">첫 번째 후기를 남겨 주세요.</p>';
-    loadMoreWrap.style.display = "none";
-    return;
-  }
-
-  listEl.innerHTML = page.items
-    .map(function (r) {
-      return (
-        '<div class="review-item">' +
-        '<div class="review-head">' +
-        '<span class="review-name">' + escapeHtml(r.name) + "</span>" +
-        '<span class="review-date">' + formatDate(r.createdAt) + "</span>" +
-        "</div>" +
-        '<div class="review-message">' + escapeHtml(r.message) + "</div>" +
-        "</div>"
-      );
-    })
-    .join("");
-
-  loadMoreWrap.style.display = page.hasMore ? "" : "none";
+function reviewItemHtml(r) {
+  return (
+    '<div class="review-item">' +
+    '<div class="review-head">' +
+    '<span class="review-name">' + escapeHtml(r.name) + "</span>" +
+    '<span class="review-date">' + formatDate(r.createdAt) + "</span>" +
+    "</div>" +
+    '<div class="review-message">' + escapeHtml(r.message) + "</div>" +
+    "</div>"
+  );
 }
 
-function appendReviewPage() {
+function loadFirstPage() {
   var listEl = document.getElementById("review-list");
   var loadMoreWrap = document.getElementById("load-more-wrap");
-  var prevShown = reviewsState.shown;
-  var page = listReviewsPage();
-  var newItems = page.items.slice(prevShown);
 
-  newItems.forEach(function (r) {
-    var div = document.createElement("div");
-    div.className = "review-item";
-    div.innerHTML =
-      '<div class="review-head">' +
-      '<span class="review-name">' + escapeHtml(r.name) + "</span>" +
-      '<span class="review-date">' + formatDate(r.createdAt) + "</span>" +
-      "</div>" +
-      '<div class="review-message">' + escapeHtml(r.message) + "</div>";
-    listEl.appendChild(div);
-  });
+  listEl.innerHTML = '<p class="empty-state">불러오는 중...</p>';
+  loadMoreWrap.style.display = "none";
 
-  loadMoreWrap.style.display = page.hasMore ? "" : "none";
+  fetchReviewsPage(null)
+    .then(function (page) {
+      reviewsState.nextToken = page.nextToken;
+
+      if (!page.items.length) {
+        listEl.innerHTML = '<p class="empty-state">첫 번째 후기를 남겨 주세요.</p>';
+        return;
+      }
+
+      listEl.innerHTML = page.items.map(reviewItemHtml).join("");
+      loadMoreWrap.style.display = page.nextToken ? "" : "none";
+    })
+    .catch(function () {
+      listEl.innerHTML =
+        '<p class="empty-state">목록을 불러오지 못했습니다.</p>' +
+        '<div class="load-more-wrap"><button class="btn btn-secondary" id="retry-btn">다시 시도</button></div>';
+      var retryBtn = document.getElementById("retry-btn");
+      if (retryBtn) {
+        retryBtn.addEventListener("click", loadFirstPage);
+      }
+    });
+}
+
+function appendNextPage() {
+  var listEl = document.getElementById("review-list");
+  var loadMoreWrap = document.getElementById("load-more-wrap");
+  var loadMoreBtn = document.getElementById("load-more-btn");
+
+  loadMoreBtn.disabled = true;
+  loadMoreBtn.textContent = "불러오는 중...";
+
+  fetchReviewsPage(reviewsState.nextToken)
+    .then(function (page) {
+      reviewsState.nextToken = page.nextToken;
+      page.items.forEach(function (r) {
+        var div = document.createElement("div");
+        div.innerHTML = reviewItemHtml(r);
+        listEl.appendChild(div.firstChild);
+      });
+      loadMoreWrap.style.display = page.nextToken ? "" : "none";
+    })
+    .catch(function () {
+      // Keep the current list; leave the button enabled so the user can retry.
+    })
+    .finally(function () {
+      loadMoreBtn.disabled = false;
+      loadMoreBtn.textContent = "더 보기";
+    });
 }
 
 document.addEventListener("DOMContentLoaded", function () {
-  reviewsState.all = SAMPLE_REVIEWS.slice();
-  renderReviewList();
+  loadFirstPage();
 
-  document.getElementById("load-more-btn").addEventListener("click", appendReviewPage);
+  document.getElementById("load-more-btn").addEventListener("click", appendNextPage);
 
   var form = document.getElementById("review-form");
   var submitBtn = document.getElementById("review-submit");
@@ -145,10 +163,14 @@ document.addEventListener("DOMContentLoaded", function () {
         form.reset();
         msgBox.textContent = "후기가 등록되었습니다. 감사합니다!";
         msgBox.className = "form-message show success";
-        renderReviewList();
+        loadFirstPage();
       })
-      .catch(function () {
-        msgBox.textContent = "유효하지 않은 초대 코드입니다.";
+      .catch(function (err) {
+        if (err && err.errorType === "InvalidInviteCode") {
+          msgBox.textContent = "유효하지 않은 초대 코드입니다.";
+        } else {
+          msgBox.textContent = "등록에 실패했습니다. 다시 시도해 주세요.";
+        }
         msgBox.className = "form-message show error";
       })
       .finally(function () {

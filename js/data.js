@@ -1,7 +1,6 @@
-// Placeholder data for this week's static deployment (S3 + CloudFront only).
-// From a later week, these arrays will be replaced by AppSync GraphQL calls
-// (listProjects / getProject / listReviews / createReview / createContact)
-// backed by the DynamoDB tables in the plan document (ProjectsTable, ReviewTable, InviteTable, ContactTable).
+// Projects data. listProjects/getProject on projects.js still read this
+// in-memory array; a later week moves it to the ProjectsTable via AppSync,
+// same as listReviews/createReview already do for the reviews page.
 
 var SAMPLE_PROJECTS = [
   {
@@ -34,12 +33,4 @@ var SAMPLE_PROJECTS = [
     result: "구급차 현장 음성 자동 요약·중증도 분류·이송 병원 매칭 서비스의 구급대원용 웹앱 구현 - 로그인 → 녹음 → 일지 확인/수정 → 등급 확정 플로우, 백엔드 API·Cognito 연동, AWS Amplify 배포",
     link: "https://github.com/rlehd/healthcare-2-emergency"
   }
-];
-
-// Mock invite codes for the reviews demo (InviteTable stand-in). Each can be used once per browser session.
-var SAMPLE_INVITE_CODES = ["DEMO-0001", "DEMO-0002", "DEMO-0003"];
-
-var SAMPLE_REVIEWS = [
-  { name: "샘플 의뢰인", message: "작업 소통이 빠르고 꼼꼼했습니다. (샘플 후기입니다)", createdAt: "2026-10-20T10:00:00" },
-  { name: "샘플 협업자", message: "일정 관리가 체계적이어서 믿고 맡길 수 있었어요. (샘플 후기입니다)", createdAt: "2026-09-02T15:30:00" }
 ];
