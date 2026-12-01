@@ -32,8 +32,6 @@ fileb:// prefix instead of the file:// prefix.
 2. 한글 안내 문구("유효하지 않은 초대 코드입니다.")는 서버가 아니라 **프론트엔드(`js/reviews.js`)에서 `errorType === 'InvalidInviteCode'`를 보고 매핑**하도록 역할을 분리
 3. 수정한 파일로 `create-function` 재시도 → 성공
 
-**교훈**: AppSync JS 리졸버 소스에 다국어 문자열을 직접 넣지 않고, 에러 코드만 리졸버에서 내려주고 문구는 클라이언트에서 다국어 처리하는 편이 이식성이 좋다 (이번 환경의 AWS CLI 인코딩 이슈와 무관하게도 일반적으로 더 나은 패턴).
-
 ## 오류 2: curl로 보낸 GraphQL 요청이 "Invalid JSON payload"로 거부됨
 
 **발생 상황**
@@ -56,8 +54,6 @@ curl -s -X POST "$GQL_URL" -H "x-api-key: $API_KEY" \
 
 1. GraphQL 요청 본문(JSON)을 쉘 인자로 넘기지 않고 **파일로 작성** (`create-review-valid.json` 등)
 2. `curl --data-binary "@파일경로"`로 전송 → 정상 동작 확인
-
-**교훈**: 변수가 있는 GraphQL mutation을 커맨드라인에서 테스트할 때는 inline `-d '...'` 대신 JSON 파일 + `--data-binary @file`을 기본으로 쓴다.
 
 ## 테스트 결과 (정상 동작 확인)
 
