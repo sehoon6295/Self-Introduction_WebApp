@@ -51,6 +51,23 @@
 - IAM 역할: `AppSyncSelfIntroDynamoDBRole` - ReviewTable에 PutItem/Query, InviteTable에 GetItem/UpdateItem만 허용
 - 리졸버: `Query.listReviews`(단일, ReviewTableDS), `Mutation.createReview`(파이프라인: `consumeInviteCode` → `putReviewItem`)
 
+## 4주차 과제: 운영 및 모니터링
+
+1. 프론트엔드는 이미 AppSync 주소·공개 API 키로 방명록(후기) 연동 완료 (3주차), 로그인 없이 조회·등록되는 것 재확인
+2. AppSync API에 CloudWatch Logs 활성화 (`fieldLogLevel=ALL`), 전용 IAM 로깅 역할(`AppSyncSelfIntroLoggingRole`) 구성
+3. 정상/오류 요청을 섞어 트래픽을 발생시키고 CloudWatch Logs Insights·지표로 확인
+4. 관찰 결과를 바탕으로 인사이트 보고서 작성
+
+서비스 인사이트 보고서: [`docs/monitoring-insights-week4.md`](docs/monitoring-insights-week4.md)
+
+### 모니터링 리소스
+
+- CloudWatch 대시보드: `SelfIntroWebApp-Monitoring` (요청 수/지연 시간, 4XX·5XX, GraphQL 필드 오류 로그)
+- 로그 그룹: `/aws/appsync/apis/kwqcbufi7ve47bnwyju6acz4hq`
+- IAM 역할: `AppSyncSelfIntroLoggingRole` - 이 API의 로그 그룹에만 CreateLogGroup/CreateLogStream/PutLogEvents 허용
+
+> 실습에 쓴 AWS 리소스(API 키, AppSync API, DynamoDB 테이블 등)는 과제 제출 후 별도로 삭제 예정.
+
 ## TODO
 
 - 추후 주차: AppSync + DynamoDB 연동 (listProjects, createContact)
