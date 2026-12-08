@@ -66,7 +66,7 @@
 - 로그 그룹: `/aws/appsync/apis/kwqcbufi7ve47bnwyju6acz4hq`
 - IAM 역할: `AppSyncSelfIntroLoggingRole` - 이 API의 로그 그룹에만 CreateLogGroup/CreateLogStream/PutLogEvents 허용
 
-> 실습에 쓴 AWS 리소스(API 키, AppSync API, DynamoDB 테이블 등)는 과제 제출 후 별도로 삭제 예정.
+> 실습에 쓴 백엔드 AWS 리소스(API 키, AppSync API, DynamoDB 테이블, 관련 IAM 역할, CloudWatch 로그 그룹/대시보드)는 과제 제출 후 전부 삭제 완료. (S3/CloudFront는 웹앱 호스팅용으로 계속 운영)
 
 ## TODO
 
